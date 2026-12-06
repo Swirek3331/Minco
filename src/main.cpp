@@ -10,13 +10,18 @@
 
 #include "Game.h"
  
+const int FPS = 60;
+const int frameDelay = 1000 / FPS;
+
+const char *title = "Minco";
+
 Game *game = nullptr;
 
 int main()
 {
     game = new Game();
 
-    game->Init("Minco", 800, 600, false);
+    game->Init(title, 800, 600, false);
 
     while (game->Running())
     {
