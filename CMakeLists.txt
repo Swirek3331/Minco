@@ -14,6 +14,7 @@ find_package(SDL3_ttf REQUIRED CONFIG)
 add_executable(minco
   src/main.cpp
   src/Game.cpp
+  src/AssetManager.cpp
 )
 
 set_target_properties(minco PROPERTIES
