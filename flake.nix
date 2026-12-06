@@ -18,6 +18,12 @@
         libxcursor
         libxi
       ];
+
+      sdlLibraries = with pkgs; [
+        sdl3
+        sdl3-image
+        sdl3-ttf
+      ];
     in {
       devShells.${system}.default = pkgs.mkShell {
         nativeBuildInputs = with pkgs; [
@@ -29,13 +35,9 @@
           valgrind
         ];
 
-        buildInputs = with pkgs; [
-          sdl3
-          sdl3-image
-          sdl3-ttf
-        ] ++ runtimeLibraries;
+        buildInputs = sdlLibraries ++ runtimeLibraries;
 
-        LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeLibraries;
+        LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (sdlLibraries ++ runtimeLibraries);
       };
 
       packages.${system}.default = pkgs.stdenv.mkDerivation {
@@ -46,10 +48,20 @@
           name = "minco-source";
         };
 
-        nativeBuildInputs = with pkgs; [ cmake ninja pkg-config ];
-        buildInputs = with pkgs; [ sdl3 sdl3-image sdl3-ttf ];
+        nativeBuildInputs = with pkgs; [ cmake ninja pkg-config makeWrapper ];
+        buildInputs = sdlLibraries ++ runtimeLibraries;
 
         cmakeFlags = [ "-DCMAKE_BUILD_TYPE=Release" ];
+
+        postFixup = ''
+          wrapProgram $out/bin/minco \
+            --prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath (sdlLibraries ++ runtimeLibraries)}
+        '';
+
+        meta = with pkgs.lib; {
+          description = "Minco";
+          platforms = platforms.linux;
+        };
       };
     };
 }

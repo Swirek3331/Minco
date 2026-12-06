@@ -62,7 +62,7 @@ void Game::HandleEvents()
 
 void Game::Update()
 {
-
+    
 }
 
 void Game::Render()
