@@ -7,7 +7,7 @@ Game::Game()
 
 Game::~Game()
 {
-
+    Clean();
 }
 
 void Game::Init(const char* title, int width, int height, bool fullscreen)

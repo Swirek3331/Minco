@@ -1,15 +1,15 @@
-# ja tego nie ogarniam
+# tegot tez
 {
   description = "Minco";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-  outputs = { nixpkgs, ... }:
+  outputs = { self, nixpkgs }:
     let
-      system = "x86_64-linux";
-      pkgs = nixpkgs.legacyPackages.${system};
+      supportedSystems = [ "x86_64-linux" "aarch64-linux" ];
+      forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
 
-      runtimeLibraries = with pkgs; [
+      runtimeLibraries = pkgs: with pkgs; [
         wayland
         libxkbcommon
         libGL
@@ -19,49 +19,67 @@
         libxi
       ];
 
-      sdlLibraries = with pkgs; [
+      sdlLibraries = pkgs: with pkgs; [
         sdl3
         sdl3-image
         sdl3-ttf
       ];
     in {
-      devShells.${system}.default = pkgs.mkShell {
-        nativeBuildInputs = with pkgs; [
-          cmake
-          ninja
-          pkg-config
-          clang-tools
-          gdb
-          valgrind
-        ];
+      devShells = forAllSystems (system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          libraries = (sdlLibraries pkgs) ++ (runtimeLibraries pkgs);
+        in {
+          default = pkgs.mkShell {
+            nativeBuildInputs = with pkgs; [
+              cmake
+              ninja
+              pkg-config
+              clang-tools
+              gdb
+              valgrind
+            ];
 
-        buildInputs = sdlLibraries ++ runtimeLibraries;
+            buildInputs = libraries;
 
-        LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (sdlLibraries ++ runtimeLibraries);
-      };
+            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath libraries;
+          };
+        });
 
-      packages.${system}.default = pkgs.stdenv.mkDerivation {
-        pname = "minco";
-        version = "0.1.0";
-        src = builtins.path {
-          path = ./.;
-          name = "minco-source";
+      packages = forAllSystems (system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          libraries = (sdlLibraries pkgs) ++ (runtimeLibraries pkgs);
+        in {
+          default = pkgs.stdenv.mkDerivation {
+            pname = "minco";
+            version = "0.1.0";
+            src = nixpkgs.lib.cleanSource ./.;
+
+            strictDeps = true;
+            nativeBuildInputs = with pkgs; [ cmake ninja pkg-config makeWrapper ];
+            buildInputs = libraries;
+
+            cmakeFlags = [ "-DCMAKE_BUILD_TYPE=Release" ];
+
+            postFixup = ''
+              wrapProgram $out/bin/minco \
+                --prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath libraries}
+            '';
+
+            meta = with pkgs.lib; {
+              description = "Minco";
+              platforms = platforms.linux;
+              mainProgram = "minco";
+            };
+          };
+        });
+
+      apps = forAllSystems (system: {
+        default = {
+          type = "app";
+          program = "${self.packages.${system}.default}/bin/minco";
         };
-
-        nativeBuildInputs = with pkgs; [ cmake ninja pkg-config makeWrapper ];
-        buildInputs = sdlLibraries ++ runtimeLibraries;
-
-        cmakeFlags = [ "-DCMAKE_BUILD_TYPE=Release" ];
-
-        postFixup = ''
-          wrapProgram $out/bin/minco \
-            --prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath (sdlLibraries ++ runtimeLibraries)}
-        '';
-
-        meta = with pkgs.lib; {
-          description = "Minco";
-          platforms = platforms.linux;
-        };
-      };
+      });
     };
 }

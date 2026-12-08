@@ -11,23 +11,48 @@
 #include "Game.h"
  
 const int FPS = 60;
-const int frameDelay = 1000 / FPS;
+const int UPS = 60;
+const Uint64 FRAME_DELAY = 1000 / FPS;
+const Uint64 UPDATE_INTERVAL = 1000 / UPS;
 
-const char *title = "Minco";
+constexpr const char* WINDOW_TITLE = "Minco";
+const int WINDOW_WIDTH = 800;
+const int WINDOW_HEIGHT = 600;
 
 Game *game = nullptr;
 
 int main()
 {
+    Uint64 frameStart;
+    Uint64 previousTime = SDL_GetTicks();
+    Uint64 accumulator = 0;
+
     game = new Game();
 
-    game->Init(title, 800, 600, false);
+    game->Init(WINDOW_TITLE, WINDOW_WIDTH, WINDOW_HEIGHT, false);
 
     while (game->Running())
     {
+        frameStart = SDL_GetTicks();
+        Uint64 elapsed = frameStart - previousTime;
+        previousTime = frameStart;
+        accumulator += elapsed;
+
         game->HandleEvents();
-        game->Update();
+
+        while (accumulator >= UPDATE_INTERVAL)
+        {
+            game->Update();
+            accumulator -= UPDATE_INTERVAL;
+        }
+
         game->Render();
+
+        Uint64 frameTime = SDL_GetTicks() - frameStart;
+        if (frameTime < FRAME_DELAY)
+        {
+            SDL_Delay(FRAME_DELAY - frameTime);
+        }
     }
 
     delete game;

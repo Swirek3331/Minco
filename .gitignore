@@ -68,6 +68,5 @@ Testing/
 .cache/
 
 .direnv/
-.cache/
-compile_commands.json
 result
+.vscode/
